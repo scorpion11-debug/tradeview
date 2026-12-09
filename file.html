@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Trading Chat Analyzer</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; padding: 2rem 1rem;
+      font: 16px/1.5 system-ui, sans-serif;
+      color: #e8edf5; background: #10151d;
+    }
+    main { max-width: 850px; margin: auto; }
+    h1 { margin-bottom: .4rem; }
+    .muted { color: #a9b4c3; }
+    textarea {
+      width: 100%; min-height: 220px; margin: 1rem 0;
+      padding: 1rem; border: 1px solid #394454; border-radius: 10px;
+      color: inherit; background: #171f2a; font: inherit;
+    }
+    button {
+      padding: .75rem 1rem; border: 0; border-radius: 8px;
+      color: white; background: #5278f5; font: inherit; font-weight: 700;
+      cursor: pointer;
+    }
+    button:hover { background: #3e63df; }
+    .panel {
+      margin-top: 1.25rem; padding: 1.25rem;
+      border: 1px solid #303b49; border-radius: 12px; background: #171f2a;
+    }
+    .meter { height: 12px; margin: 1rem 0; overflow: hidden;
+      border-radius: 20px; background: #303b49; }
+    .fill { height: 100%; width: 50%; background: #e5b94b; transition: width .3s; }
+    .stats { display: flex; flex-wrap: wrap; gap: 1rem; }
+    .stat { flex: 1; min-width: 130px; }
+    .label { color: #a9b4c3; font-size: .9rem; }
+    .notice { font-size: .9rem; color: #c4ccd7; }
+    .error { color: #ff9d9d; }
+  </style>
+</head>
+<body>
+<main>
+  <h1>Trading Chat Analyzer</h1>
+  <p class="muted">Paste chat messages to estimate the tone of the discussion.</p>
+
+  <label for="chat">Chat text</label>
+  <textarea id="chat" placeholder="Paste messages here…"></textarea>
+  <button id="analyze">Analyze chat</button>
+
+  <section class="panel" id="results" aria-live="polite">
+    <p class="muted">Your analysis will appear here.</p>
+  </section>
+
+  <p class="notice">
+    This simple prototype counts selected words. It does not verify claims,
+    understand context reliably, analyze prices, or predict future performance.
+    Do not use it as a trading signal.
+  </p>
+</main>
+
+<script>
+  const bullishWords = [
+    "bullish", "breakout", "buy", "long", "uptrend", "support",
+    "rally", "undervalued", "accumulate", "higher"
+  ];
+  const bearishWords = [
+    "bearish", "breakdown", "sell", "short", "downtrend", "resistance",
+    "dump", "overvalued", "decline", "lower"
+  ];
+
+  function countTerms(text, terms) {
+    return terms.reduce((total, term) => {
+      const matches = text.match(new RegExp(`\\\\b${term}\\\\b`, "gi"));
+      return total + (matches ? matches.length : 0);
+    }, 0);
+  }
+
+  document.getElementById("analyze").addEventListener("click", () => {
+    const text = document.getElementById("chat").value.trim();
+    const output = document.getElementById("results");
+
+    if (!text) {
+      output.innerHTML = '<p class="error">Paste some chat text first.</p>';
+      return;
+    }
+
+    const bullish = countTerms(text, bullishWords);
+    const bearish = countTerms(text, bearishWords);
+    const total = bullish + bearish;
+    const score = total ? Math.round((bullish / total) * 100) : 50;
+    const tone = !total ? "No clear signal in the selected vocabulary"
+      : bullish > bearish ? "More bullish terms detected"
+      : bearish > bullish ? "More bearish terms detected"
+      : "Bullish and bearish terms are balanced";
+
+    const messages = text.split(/\\n+/).filter(line => line.trim()).length;
+    const barColor = score > 55 ? "#48c78e" : score < 45 ? "#f06b6b" : "#e5b94b";
+
+    output.innerHTML = `
+      <h2>${tone}</h2>
+      <div class="meter" role="img" aria-label="Bullish term share: ${score}%">
+        <div class="fill" style="width:${score}%;background:${barColor}"></div>
+      </div>
+      <div class="stats">
+        <div class="stat"><div class="label">Bullish terms</div><strong>${bullish}</strong></div>
+        <div class="stat"><div class="label">Bearish terms</div><strong>${bearish}</strong></div>
+        <div class="stat"><div class="label">Non-empty lines</div><strong>${messages}</strong></div>
+      </div>
+      <p class="notice">This reflects keyword frequency in the pasted text only.
+      Sarcasm, negation, spam, and differing opinions may distort the result.</p>
+    `;
+  });
+</script>
+</body>
+</html>
